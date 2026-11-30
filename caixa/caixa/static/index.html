@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caixa</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #16181d; --muted: #646b78; --line: #e3e6eb;
+    --accent: #2f6fde; --pos: #1f8a4c; --neg: #c2413a; --warn: #b7791f; --bar: #dbe6fb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111317; --card: #1a1d23; --text: #e8eaee; --muted: #9aa1ad; --line: #2b2f37;
+      --accent: #6b9cf5; --pos: #4cc480; --neg: #f07a72; --warn: #e3b049; --bar: #26344f;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card); position: sticky; top: 0; z-index: 2; }
+  header h1 { font-size: 18px; margin: 0; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav button { background: none; border: 0; padding: 6px 10px; border-radius: 8px; color: var(--muted); cursor: pointer; font: inherit; }
+  nav button.on { background: var(--bar); color: var(--text); }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+  .big { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .pos { color: var(--pos); } .neg { color: var(--neg); } .muted { color: var(--muted); }
+  .row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; background: var(--bar); border-radius: 3px; overflow: hidden; margin: 2px 0 8px; }
+  .bar > i { display: block; height: 100%; background: var(--accent); }
+  .bar.over > i { background: var(--neg); }
+  .section { display: none; } .section.on { display: block; }
+  .stack > * + * { margin-top: 12px; }
+  input, select, textarea, button.btn { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  button.btn { background: var(--accent); color: #fff; border: 0; cursor: pointer; }
+  button.btn.ghost { background: none; color: var(--text); border: 1px solid var(--line); }
+  button.btn:disabled { opacity: .6; cursor: wait; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td, th { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num { text-align: right; white-space: nowrap; }
+  .tablewrap { overflow-x: auto; }
+  #chatlog { height: 52vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 4px; }
+  .msg { max-width: 85%; padding: 10px 12px; border-radius: 12px; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--accent); color: #fff; }
+  .msg.bot { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); }
+  .msg .tools { font-size: 12px; color: var(--muted); margin-top: 6px; }
+  .chatform { display: flex; gap: 8px; margin-top: 10px; }
+  .chatform input { flex: 1; min-width: 0; }
+  .action { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 8px; border: 1px dashed var(--warn); border-radius: 8px; margin-top: 8px; }
+  .inline { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 14px; border-radius: 10px; display: none; max-width: calc(100% - 32px); }
+  @media (max-width: 640px) { header { flex-direction: column; align-items: stretch; } .msg { max-width: 95%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Caixa</h1>
+  <nav id="tabs">
+    <button data-tab="painel" class="on">Painel</button>
+    <button data-tab="chat">Conversar</button>
+    <button data-tab="transacoes">Transações</button>
+    <button data-tab="importar">Importar</button>
+    <button data-tab="agentes">Agentes</button>
+  </nav>
+  <input type="month" id="mes" aria-label="Mês">
+</header>
+
+<main>
+  <!-- Painel -->
+  <section class="section on stack" id="painel">
+    <div class="grid">
+      <div class="card"><h2>Receitas</h2><div class="big pos" id="receitas">–</div></div>
+      <div class="card"><h2>Despesas</h2><div class="big neg" id="despesas">–</div></div>
+      <div class="card"><h2>Resultado do mês</h2><div class="big" id="resultado">–</div></div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Gastos por categoria</h2><div id="categorias" class="muted">Sem dados ainda. Importe um extrato.</div></div>
+      <div class="card">
+        <h2>Orçamentos</h2>
+        <div id="orcamentos" class="muted">Nenhum orçamento definido.</div>
+        <form id="formOrc" class="inline" style="margin-top:10px">
+          <select id="orcCat"></select>
+          <input id="orcValor" type="number" min="0" step="0.01" placeholder="Limite R$" style="width:120px">
+          <button class="btn">Salvar</button>
+        </form>
+      </div>
+    </div>
+    <div class="grid">
+      <div class="card"><h2>Últimos meses</h2><div id="tendencia" class="muted">–</div></div>
+      <div class="card"><h2>Contas</h2><div id="contas" class="muted">–</div></div>
+    </div>
+  </section>
+
+  <!-- Chat -->
+  <section class="section" id="chat">
+    <div class="card">
+      <div class="inline" style="justify-content:space-between">
+        <label class="inline">Agente <select id="agenteSel"><option value="">Assistente geral</option></select></label>
+        <button class="btn ghost" id="limpar">Nova conversa</button>
+      </div>
+      <div id="chatlog"></div>
+      <div id="pendentes"></div>
+      <form class="chatform" id="formChat">
+        <input id="msg" placeholder="Ex.: quanto gastei com delivery este mês?" autocomplete="off">
+        <button class="btn" id="enviar">Enviar</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- Transações -->
+  <section class="section" id="transacoes">
+    <div class="card stack">
+      <div class="inline">
+        <input id="busca" placeholder="Buscar descrição">
+        <label class="inline"><input type="checkbox" id="semCat"> só sem categoria</label>
+      </div>
+      <div class="tablewrap"><table>
+        <thead><tr><th>Data</th><th>Descrição</th><th>Conta</th><th>Categoria</th><th class="num">Valor</th></tr></thead>
+        <tbody id="txBody"></tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- Importar -->
+  <section class="section" id="importar">
+    <div class="card stack">
+      <h2>Importar extrato (OFX ou CSV)</h2>
+      <p class="muted">Exporte o extrato no app ou internet banking do seu banco. Importar o mesmo arquivo duas vezes não duplica transações.</p>
+      <form id="formImp" class="stack">
+        <input id="conta" placeholder="Nome da conta (ex.: Nubank, Itaú)" required>
+        <input type="file" id="arquivo" accept=".ofx,.csv,.txt" required>
+        <label class="inline"><input type="checkbox" id="cartao"> É fatura de cartão de crédito (valores positivos são gastos)</label>
+        <button class="btn">Importar</button>
+      </form>
+      <div id="impRes"></div>
+    </div>
+  </section>
+
+  <!-- Agentes -->
+  <section class="section" id="agentes">
+    <div class="grid">
+      <div class="card stack">
+        <h2>Criar agente</h2>
+        <p class="muted">Um agente é o assistente com instruções suas, focado num objetivo. Ex.: “Controle do delivery: me ajude a gastar no máximo R$ 400 por mês com delivery e me avise quando estiver perto.”</p>
+        <form id="formAg" class="stack">
+          <input id="agNome" placeholder="Nome" required>
+          <textarea id="agInstr" rows="5" placeholder="O que esse agente deve fazer?" required></textarea>
+          <button class="btn">Salvar agente</button>
+        </form>
+      </div>
+      <div class="card"><h2>Seus agentes</h2><div id="agLista" class="muted">Nenhum agente ainda.</div></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const brl = (c) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+let categorias = [];
+const conversa = crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+
+function toast(t) { const el = $("#toast"); el.textContent = t; el.style.display = "block"; setTimeout(() => el.style.display = "none", 3500); }
+async function api(url, opts = {}) {
+  const r = await fetch(url, opts);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.erro || r.statusText);
+  return data;
+}
+const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+// Abas
+$("#tabs").addEventListener("click", (e) => {
+  const t = e.target.dataset.tab; if (!t) return;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
+  document.querySelectorAll(".section").forEach((s) => s.classList.toggle("on", s.id === t));
+  if (t === "transacoes") loadTx();
+});
+
+const hoje = new Date();
+$("#mes").value = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}`;
+$("#mes").addEventListener("change", () => { loadPainel(); loadTx(); });
+
+function bars(items, label, value, max) {
+  return items.map((i) => `<div class="row"><span>${esc(label(i))}</span><span>${brl(value(i))}</span></div>
+    <div class="bar"><i style="width:${max ? Math.min(100, 100 * value(i) / max) : 0}%"></i></div>`).join("");
+}
+
+async function loadPainel() {
+  const d = await api(`/api/resumo?mes=${$("#mes").value}`);
+  const r = d.resumo;
+  $("#receitas").textContent = brl(r.receitas_cents);
+  $("#despesas").textContent = brl(r.despesas_cents);
+  $("#resultado").textContent = brl(r.resultado_cents);
+  $("#resultado").className = "big " + (r.resultado_cents >= 0 ? "pos" : "neg");
+  const cats = d.categorias;
+  $("#categorias").innerHTML = cats.length ? bars(cats, (c) => c.category, (c) => c.total_cents, cats[0].total_cents) : "Sem gastos neste mês.";
+  $("#categorias").classList.toggle("muted", !cats.length);
+  $("#orcamentos").innerHTML = d.orcamentos.length ? d.orcamentos.map((o) => `
+    <div class="row"><span>${esc(o.categoria)}</span><span>${brl(o.gasto_cents)} de ${brl(o.limite_cents)}</span></div>
+    <div class="bar ${o.estourado ? "over" : ""}"><i style="width:${Math.min(100, o.percentual || 0)}%"></i></div>`).join("")
+    : "Nenhum orçamento definido.";
+  const maxT = Math.max(1, ...d.tendencia.map((t) => t.despesas_cents));
+  $("#tendencia").innerHTML = d.tendencia.length ? bars(d.tendencia, (t) => t.mes, (t) => t.despesas_cents, maxT) : "–";
+  $("#contas").innerHTML = d.contas.length ? d.contas.map((c) => `<div class="row"><span>${esc(c.name)} <span class="muted">(${c.transacoes})</span></span><span class="${c.saldo_cents < 0 ? "neg" : ""}">${brl(c.saldo_cents)}</span></div>`).join("") : "Nenhuma conta importada.";
+}
+
+async function loadCategorias() {
+  categorias = await api("/api/categorias");
+  $("#orcCat").innerHTML = categorias.filter((c) => c.kind === "despesa").map((c) => `<option>${esc(c.name)}</option>`).join("");
+}
+
+$("#formOrc").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { await api("/api/orcamentos", json("POST", { categoria: $("#orcCat").value, limite: $("#orcValor").value || 0 })); $("#orcValor").value = ""; loadPainel(); }
+  catch (err) { toast(err.message); }
+});
+
+// Transações
+let buscaTimer;
+$("#busca").addEventListener("input", () => { clearTimeout(buscaTimer); buscaTimer = setTimeout(loadTx, 250); });
+$("#semCat").addEventListener("change", loadTx);
+async function loadTx() {
+  const [ini, fim] = monthBounds($("#mes").value);
+  const p = new URLSearchParams({ inicio: ini, fim, limite: 500 });
+  if ($("#busca").value) p.set("busca", $("#busca").value);
+  if ($("#semCat").checked) p.set("sem_categoria", "1");
+  const rows = await api(`/api/transacoes?${p}`);
+  const opts = (sel) => `<option value="">—</option>` + categorias.map((c) => `<option ${c.name === sel ? "selected" : ""}>${esc(c.name)}</option>`).join("");
+  $("#txBody").innerHTML = rows.map((t) => `<tr>
+      <td>${t.date.split("-").reverse().join("/")}</td><td>${esc(t.description)}</td><td class="muted">${esc(t.account)}</td>
+      <td><select data-id="${t.id}" data-desc="${esc(t.description)}">${opts(t.category)}</select></td>
+      <td class="num ${t.amount_cents < 0 ? "neg" : "pos"}">${brl(t.amount_cents)}</td></tr>`).join("")
+    || `<tr><td colspan="5" class="muted">Nenhuma transação.</td></tr>`;
+}
+$("#txBody").addEventListener("change", async (e) => {
+  const s = e.target; if (!s.dataset.id || !s.value) return;
+  const regra = confirm(`Aplicar "${s.value}" também a todas as transações parecidas com "${s.dataset.desc}"?`);
+  let trecho = null;
+  if (regra) trecho = prompt("Trecho da descrição que identifica essas transações:", s.dataset.desc);
+  try { await api(`/api/transacoes/${s.dataset.id}`, json("PATCH", { categoria: s.value, criar_regra: !!trecho, trecho })); toast("Categoria salva"); if (trecho) loadTx(); loadPainel(); }
+  catch (err) { toast(err.message); }
+});
+function monthBounds(m) { const [y, mo] = m.split("-").map(Number); const last = new Date(y, mo, 0).getDate(); return [`${m}-01`, `${m}-${String(last).padStart(2, "0")}`]; }
+
+// Importar
+$("#formImp").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData();
+  fd.append("conta", $("#conta").value); fd.append("arquivo", $("#arquivo").files[0]);
+  if ($("#cartao").checked) fd.append("cartao", "1");
+  try {
+    const r = await api("/api/importar", { method: "POST", body: fd });
+    $("#impRes").innerHTML = `<p class="pos">${r.importadas} transações importadas em ${esc(r.conta)}${r.ja_existiam ? ` (${r.ja_existiam} já existiam)` : ""}.</p>`;
+    loadPainel();
+  } catch (err) { $("#impRes").innerHTML = `<p class="neg">${esc(err.message)}</p>`; }
+});
+
+// Agentes
+async function loadAgentes() {
+  const ags = await api("/api/agentes");
+  $("#agenteSel").innerHTML = `<option value="">Assistente geral</option>` + ags.map((a) => `<option value="${a.id}">${esc(a.name)}</option>`).join("");
+  $("#agLista").innerHTML = ags.length ? ags.map((a) => `<div class="row" style="align-items:flex-start"><div><strong>${esc(a.name)}</strong><div class="muted">${esc(a.instructions)}</div></div><button class="btn ghost" data-del="${a.id}">Excluir</button></div>`).join("") : "Nenhum agente ainda.";
+  $("#agLista").classList.toggle("muted", !ags.length);
+}
+$("#formAg").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try { await api("/api/agentes", json("POST", { nome: $("#agNome").value, instrucoes: $("#agInstr").value })); e.target.reset(); loadAgentes(); toast("Agente salvo"); }
+  catch (err) { toast(err.message); }
+});
+$("#agLista").addEventListener("click", async (e) => {
+  const id = e.target.dataset.del; if (!id || !confirm("Excluir este agente?")) return;
+  await api(`/api/agentes/${id}`, { method: "DELETE" }); loadAgentes();
+});
+
+// Chat
+function addMsg(text, who, tools) {
+  const el = document.createElement("div"); el.className = `msg ${who}`; el.textContent = text;
+  if (tools && tools.length) { const t = document.createElement("div"); t.className = "tools"; t.textContent = "Consultou: " + tools.map((x) => x.nome).join(", "); el.appendChild(t); }
+  $("#chatlog").appendChild(el); $("#chatlog").scrollTop = $("#chatlog").scrollHeight;
+}
+function renderPendentes(list) {
+  $("#pendentes").innerHTML = list.map((a) => `<div class="action"><span>${esc(a.summary)}</span><span class="inline">
+    <button class="btn" data-ok="${a.id}">Confirmar</button><button class="btn ghost" data-no="${a.id}">Recusar</button></span></div>`).join("");
+}
+$("#pendentes").addEventListener("click", async (e) => {
+  const id = e.target.dataset.ok || e.target.dataset.no; if (!id) return;
+  try { const r = await api(`/api/acoes/${id}`, json("POST", { aprovar: !!e.target.dataset.ok })); toast(`${r.resumo}: ${r.status}`); }
+  catch (err) { toast(err.message); }
+  renderPendentes(await api("/api/acoes")); loadPainel();
+});
+$("#formChat").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("#msg").value.trim(); if (!text) return;
+  addMsg(text, "user"); $("#msg").value = ""; $("#enviar").disabled = true;
+  try {
+    const r = await api("/api/chat", json("POST", { mensagem: text, conversa, agente_id: $("#agenteSel").value || null }));
+    addMsg(r.resposta, "bot", r.ferramentas); renderPendentes(r.acoes_pendentes);
+  } catch (err) { addMsg("Erro: " + err.message, "bot"); }
+  finally { $("#enviar").disabled = false; $("#msg").focus(); }
+});
+$("#agenteSel").addEventListener("change", () => $("#limpar").click());
+$("#limpar").addEventListener("click", async () => { await api("/api/chat/limpar", json("POST", { conversa })); $("#chatlog").innerHTML = ""; });
+
+loadCategorias().then(() => { loadPainel(); loadAgentes(); api("/api/acoes").then(renderPendentes); });
+</script>
+</body>
+</html>
