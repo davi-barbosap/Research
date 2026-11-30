@@ -1,5 +1,0 @@
-anthropic  # use uma versão recente: pip install -U anthropic
-starlette>=0.40
-uvicorn>=0.30
-python-multipart>=0.0.9
-pytest>=8  # só para rodar os testes
